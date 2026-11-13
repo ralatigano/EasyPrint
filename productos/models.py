@@ -134,6 +134,30 @@ class Producto(models.Model):
         related_name='productos'
     )
 
+    # --- Producto estándar (lote E) ---------------------------------------
+    # Un "producto estándar" es una receta de cotización guardada ("Tarjetas
+    # 9×5 · 300 g · ×100"): se cotiza por el camino tipo D (precio × cantidad
+    # de packs) sin tocar el flujo normal. Vive como un Producto más, en la
+    # categoría `estandares.CATEGORIA_ESTANDAR`.
+    #
+    # OJO (PLAN_v3.10.md §5.4): `precio` guarda SÓLO el material con markup
+    # (cantidad_base × precio del base × factor del base) y `factor` queda en
+    # 1. La mano de obra y el empaquetado los sigue sumando la fórmula del
+    # cotizador; si acá se guardara el precio final del pack, se contarían dos
+    # veces. Todo esto lo administra `productos/estandares.py`.
+    producto_base = models.ForeignKey(
+        'self', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='estandares',
+        help_text="El material del que sale el precio del pack (el papel).")
+    cantidad_base = models.FloatField(
+        default=0,
+        help_text="Magnitud del base que consume un pack (ej: 13 hojas). Es la "
+                  "misma unidad que multiplica al precio del producto base.")
+    receta_cotizacion = models.JSONField(
+        null=True, blank=True, default=None,
+        help_text="Inputs del cotizador que originaron el estándar. Sólo se usa "
+                  "para 'Usar como base'; no interviene en el precio.")
+
     def __str__(self):
         return self.nombre
 

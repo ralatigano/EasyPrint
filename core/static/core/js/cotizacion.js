@@ -48,7 +48,12 @@ let tiemposCtx = {
 document.addEventListener("DOMContentLoaded", () => {
     aplicarDefaultTipoCalculo();
     inicializarSelect2();
-    restaurarCotizacionAnterior(cargarCategoriasDesdeBackend());
+    const cargaCategorias = cargarCategoriasDesdeBackend();
+    // Lote E: si se entró desde un producto estándar ("Cotizar" o "Usar como
+    // base"), ese link manda y no se restaura "Agregar y cotizar otro".
+    if (typeof precargarDesdeEstandar === "function" &&
+        precargarDesdeEstandar(cargaCategorias)) return;
+    restaurarCotizacionAnterior(cargaCategorias);
 });
 
 /**
@@ -874,6 +879,9 @@ function mostrarModalResultado(data) {
     difEl.className = "";
   }
   document.getElementById("detalle_prev").textContent = data.detalle;
+
+  // Lote E: deja listo el bloque "Guardar como estándar" con esta cotización.
+  if (typeof prepararGuardarEstandar === "function") prepararGuardarEstandar(data);
 
   const modal = new bootstrap.Modal(document.getElementById("resultadoPrevioModal"));
 
