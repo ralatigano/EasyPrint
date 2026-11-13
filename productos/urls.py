@@ -8,11 +8,22 @@ from .views import (
     guardar_tiempos_producto,
     proveedores, obtener_proveedor, guardar_proveedor, borrar_proveedor,
     faltantes, registrar_compra, lista_compra_excel,
+    estandares_lista, guardar_estandar, receta_estandar, borrar_estandar,
+    alternar_estandar,
 )
 
 urlpatterns = [
     # Tabla productos
     path('', productos, name='productos'),
+    # Productos estándar (recetas de cotización guardadas, lote E)
+    path('estandares/', estandares_lista, name='estandares'),
+    path('estandares/guardar', guardar_estandar, name='guardar_estandar'),
+    path('estandares/<int:producto_id>/receta', receta_estandar,
+         name='receta_estandar'),
+    path('estandares/<int:producto_id>/borrar', borrar_estandar,
+         name='borrar_estandar'),
+    path('estandares/<int:producto_id>/alternar', alternar_estandar,
+         name='alternar_estandar'),
     # CRUD productos
     path('guardarProducto', guardar_producto, name='guardarProducto'),
     # Borra un producto desde la tabla de productos.

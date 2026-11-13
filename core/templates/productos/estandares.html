@@ -1,0 +1,123 @@
+{% extends 'core/base.html' %}
+{% load static %}
+{% load l10n %}
+
+{% block title %}Productos estándar{% endblock %}
+
+{% block header %}
+<div class="container">
+    <div class="titulo">
+        <h1>Productos estándar</h1>
+    </div>
+    <div class="grupo-botones">
+        <a href="{% url 'productos' %}" class="btn btn-dark btn-xs btn-fuente">
+            <i class="fa-solid fa-arrow-left"></i> Volver a Productos
+        </a>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+
+    <p class="text-secondary">
+        Un <strong>producto estándar</strong> es una cotización guardada: el trabajo que
+        se repite (100 tarjetas, 50 volantes) con su material, sus medidas y su cantidad
+        ya cargados. Se cotiza por <strong>packs</strong>: ponés 1, 2 o 3 y sale el precio.
+        Se crean desde el cotizador, con el botón <em>"Guardar como estándar"</em> que
+        aparece al calcular un precio.
+    </p>
+
+    {% if estandares %}
+    <div class="border rounded bg-body-tertiary p-3 mb-3 small text-secondary">
+        <ul class="mb-0 ps-3">
+            <li><strong>Cotizar</strong>: abre el cotizador con el estándar elegido; solo hay que poner cuántos packs.</li>
+            <li><strong>Usar como base</strong>: abre el cotizador con la receta cargada (material, medidas, cantidad) para cambiar lo que haga falta. Si cambia el papel o pasa a doble faz, ya no es el mismo estándar: se cotiza desde acá y, si se repite, se guarda como uno nuevo.</li>
+            <li>El <strong>precio del pack</strong> es solo el material con su markup. La mano de obra y el empaquetado los suma el cotizador, igual que con cualquier producto, así que nada se cobra dos veces.</li>
+            <li>Si cambia el precio del material, el del pack se actualiza solo.</li>
+        </ul>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-sm align-middle">
+            <thead>
+                <tr class="text-secondary small">
+                    <th style="min-width: 200px;">Estándar</th>
+                    <th style="min-width: 150px;">Material</th>
+                    <th class="text-end" style="min-width: 110px;">Consumo por pack</th>
+                    <th class="text-end" style="min-width: 110px;">Precio del pack</th>
+                    <th class="text-end" style="min-width: 110px;">Tiempo por pack</th>
+                    <th class="text-end" style="min-width: 215px;">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in estandares %}
+                <tr {% if not e.obj.activo %}class="text-secondary"{% endif %}>
+                    <td>
+                        <div class="fw-semibold">{{ e.obj.nombre }}</div>
+                        <div class="small text-secondary">
+                            {% if e.producto_final %}{{ e.producto_final }}{% endif %}
+                            {% if e.medida %} · {{ e.medida }}{% endif %}
+                            {% if e.piezas %} · {{ e.piezas|floatformat:"0" }} piezas por pack{% endif %}
+                        </div>
+                        {% if not e.obj.activo %}
+                        <span class="badge bg-secondary">Desactivado</span>
+                        {% endif %}
+                        {% for aviso in e.avisos %}
+                        <div class="small text-warning-emphasis">
+                            <i class="fa-solid fa-triangle-exclamation"></i> {{ aviso }}
+                        </div>
+                        {% endfor %}
+                    </td>
+                    <td class="small">{{ e.base_nombre }}</td>
+                    <td class="text-end num-mono">{{ e.obj.cantidad_base|floatformat:"-2" }}</td>
+                    <td class="text-end num-mono">$ {{ e.obj.precio|localize }}</td>
+                    <td class="text-end num-mono">{{ e.tiempo_pack|floatformat:"-2" }} h</td>
+                    <td class="text-end text-nowrap">
+                        {% if e.obj.activo %}
+                        <a href="/presupuestos/inicio?estandar={{ e.obj.id|unlocalize }}"
+                           class="btn btn-sm btn-dark" title="Cotizar este estándar">
+                            <i class="fa-solid fa-calculator"></i> Cotizar
+                        </a>
+                        {% endif %}
+                        <a href="/presupuestos/inicio?base={{ e.obj.id|unlocalize }}"
+                           class="btn btn-sm btn-outline-dark" title="Abrir el cotizador con esta receta para modificarla">
+                            <i class="fa-solid fa-pen-ruler"></i> Usar como base
+                        </a>
+                        {% if es_gerencia %}
+                        <form method="POST" action="{% url 'alternar_estandar' e.obj.id|unlocalize %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                    title="{% if e.obj.activo %}Sacarlo del cotizador sin borrarlo{% else %}Volver a mostrarlo en el cotizador{% endif %}">
+                                <i class="fa-solid {% if e.obj.activo %}fa-eye-slash{% else %}fa-eye{% endif %}"></i>
+                            </button>
+                        </form>
+                        <form method="POST" action="{% url 'borrar_estandar' e.obj.id|unlocalize %}" class="d-inline"
+                              onsubmit="return confirm('¿Borrar el estándar &quot;{{ e.obj.nombre|escapejs }}&quot;? El material no se toca.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="border rounded bg-body-tertiary p-4 text-center text-secondary">
+        <p class="mb-2">Todavía no hay productos estándar.</p>
+        <p class="mb-3 small">
+            Cotizá un trabajo que se repita y, en el cuadro del precio, tocá
+            <strong>"Guardar como estándar"</strong>. La próxima vez que lo pidan,
+            solo vas a tener que decir cuántos packs.
+        </p>
+        <a href="/presupuestos/inicio" class="btn btn-dark btn-sm">
+            <i class="fa-solid fa-calculator"></i> Ir al cotizador
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

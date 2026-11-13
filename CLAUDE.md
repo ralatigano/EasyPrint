@@ -149,6 +149,53 @@ dependencia solo por esto).
   partir para que el usuario decida. Regenerar alterna a cortar el otro lado solo si eso cambia el
   resultado y mejora lo de sin partir (desde "corto" siempre vuelve a "largo").
 
+## Productos estándar (`productos/estandares.py`)
+
+Un **producto estándar** es una receta de cotización guardada ("Tarjetas 9×5 ·
+×100"): se elige de la lista, se dice cuántos **packs** y sale el precio. Vive
+como un `Producto` más, en la categoría `CATEGORIA_ESTANDAR`, con tres campos
+propios: `producto_base` (el material), `cantidad_base` (cuánto consume un
+pack) y `receta_cotizacion` (JSON con los inputs del gráfico).
+
+- **La regla que no se puede romper**: el estándar guarda en `precio` **sólo el
+  material con markup** (`cantidad_base × precio del base × factor del base`) y
+  lleva `factor = 1`. La mano de obra (`horas_legacy × precio_hora`) y el
+  empaquetado los suma la fórmula del cotizador para cualquier producto; si el
+  estándar guardara el precio final del pack, se cobrarían dos veces y el pack
+  saldría más caro que la cotización que lo originó. Hay un test que cotiza el
+  original y el pack y exige el mismo número.
+- Por eso los estándares quedan **fuera** del recálculo
+  `Insumo → Producto` (`_recalcular_precios_productos_con_insumo`,
+  `recalcular_precios_productos`, y la ABM de productos): recalcularlos desde
+  sus componentes les borraría el markup. Van en un segundo eslabón,
+  `estandares.recalcular_estandares()`, que corre **después** y los deriva de
+  su base ya actualizado. No hay ciclos: un estándar no puede ser base de otro.
+- **La unidad es el pack**, así el consumo de insumos queda entero (13 hojas
+  por pack, no 0,13 por tarjeta) y el circuito de faltantes sigue sin
+  fracciones. Los `ComponenteProducto` del estándar se derivan de los del base
+  × `cantidad_base` (y se re-derivan en cada sincronización).
+- **Tiempos**: el `tiempo_setup` se hereda del base y el resto del tiempo de la
+  cotización original queda como `tiempo_unitario` **por pack**, dividido por
+  el factor de corrección (el cotizador lo vuelve a aplicar al estimar). Así
+  cotizar un pack reproduce el tiempo original y tres packs no triplican el
+  setup.
+- **Las variantes no se modelan**: si cambia el gramaje o pasa a doble faz ya
+  no es el mismo estándar. Hay dos botones en la lista (`/productos/estandares/`):
+  *Cotizar* (`/presupuestos/inicio?estandar=<id>`, tipo D, sólo falta la
+  cantidad de packs) y *Usar como base* (`?base=<id>`, precarga el formulario
+  con la receta para modificarla). Los dos los resuelve
+  `core/static/core/js/estandares.js`.
+- Se crean desde el modal del precio, con "Guardar como estándar". Los números
+  del precio salen de `request.session['cotizacion_previa']`, **no** del
+  navegador; del navegador sólo viene la receta (para precargar el formulario)
+  y el nombre. Crear un estándar lo puede hacer cualquiera que cotice (mismo
+  criterio que el save-back de tiempos); borrarlo o desactivarlo, sólo gestión.
+- La receta congela el producto **ya resuelto por tier** (no el representante
+  de familia `[N-M]`) y un snapshot de la medida del base, que es de donde sale
+  el aviso "la medida cambió, revisá cuánto consume el pack".
+- **No entran al Excel de productos** (ni se exportan ni se importan): una fila
+  de Excel no trae ni el base ni la receta.
+
 ## Ayuda en pantalla: los botones "(i)" (`core/glosario.py`)
 
 Los conceptos del costeo se explican con un botón "(i)" al lado de cada uno:

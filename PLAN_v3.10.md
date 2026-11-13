@@ -1,14 +1,15 @@
 # Plan v3.10 — Manual de uso y mejoras de lectura
 
-Estado: **lotes A (v3.10.0), B (v3.11.0) y C (v3.12.0) terminados y
-desplegados; D terminado (v3.14.0)**; queda E. Punto de partida: `main` en
-`e09f8c6` (v3.9.0, desplegada en la VM).
+Estado: **los cinco lotes terminados**. A (v3.10.0), B (v3.11.0) y C
+(v3.12.0) desplegados; D (v3.14.0) y E (v3.15.0) quedaron listos y sin
+desplegar al cerrar este plan. Punto de partida: `main` en `e09f8c6` (v3.9.0,
+desplegada en la VM).
 
 Los lotes salen de a uno, a medida que se terminan, en lugar de esperar a un
 release grande: **A = v3.10.0** (manual), **B = v3.11.0** (dashboard),
-**C = v3.12.0** (pedidos) y **D = v3.14.0** (buscador de costos; v3.13.0 fue
-la fecha del comprobante, fuera de este plan). Lo que queda (E) va a un release
-posterior.
+**C = v3.12.0** (pedidos), **D = v3.14.0** (buscador de costos; v3.13.0 fue
+la fecha del comprobante, fuera de este plan) y **E = v3.15.0** (producto
+estándar).
 
 Este plan agrupa un conjunto de trabajos heterogéneos que salieron de una misma
 observación: el cotizador acumuló features y la forma de usarlo dejó de ser
@@ -38,9 +39,9 @@ Lotes y ramas:
 | **B** | `feature/dashboard-claro` | Corte en dos bloques, panel de horas reescrito, conversión arreglada, card "Dinero por entrar", filtro de fechas | **hecho**, v3.11.0 |
 | **C** | `feature/pedidos-filtros` | Indicador de facturado + filtro de fechas en pedidos | **hecho**, v3.12.0 |
 | **D** | `feature/buscador-costos` | Buscador en estructura de costos | **hecho**, v3.14.0 |
-| **E** | `feature/producto-estandar` | Guardar un ProductoCotizado como producto estándar reutilizable | grande |
+| **E** | `feature/producto-estandar` | Guardar un ProductoCotizado como producto estándar reutilizable | **hecho**, v3.15.0 |
 
-**Orden**: A, B, C y D hechos. Queda E (grande). El capítulo del dashboard se escribió **antes** de B, así que
+**Orden**: los cinco lotes hechos. El capítulo del dashboard se escribió **antes** de B, así que
 describe el tablero actual: cuando B cambie la pantalla hay que repasar el paso
 5 del capítulo y sacar el recuadro sobre absorción vs. equilibrio (ver §2.4).
 
@@ -253,6 +254,13 @@ Cómo quedó, y por qué:
 
 ## 5. Lote E — "Producto estándar"
 
+> **Estado: hecho, v3.15.0.** Se implementó tal como está descripto acá:
+> `Producto` reusado con los tres campos nuevos, precio = material con markup y
+> `factor = 1`, unidad = pack, los dos botones y el nombre autogenerado
+> editable. La lógica vive en `productos/estandares.py` y la documenta
+> CLAUDE.md. 31 tests propios; el central cotiza el trabajo original y el pack
+> y exige el mismo precio. Cómo quedó resuelto cada detalle: §5.6.
+
 ### 5.1. Qué problema resuelve (replanteado)
 
 El pedido original hablaba de vincular precios, pero el dolor real es otro:
@@ -337,6 +345,44 @@ era el pedido) y nada se cuenta dos veces.
    auto-resolución con una cantidad que ya no corresponde.
 5. **Base desactivado o con receta cambiada**: hace falta un aviso en la lista
    de estándares. Borrar en cascada un estándar ya vendido no es opción.
+
+### 5.6. Cómo quedó resuelto cada punto
+
+1. **Cascada**: los estándares salieron del primer eslabón
+   (`_recalcular_precios_productos_con_insumo`, `recalcular_precios_productos`
+   y la ABM de productos) y se recalculan después, con
+   `estandares.recalcular_estandares()`. Si se dejaban adentro, su precio
+   pasaba a ser la suma de sus insumos **sin el markup del base** (de $2.600 a
+   $260 en el test). Ciclos no hay: `crear_estandar` rechaza un estándar como
+   base.
+2. **Componentes**: se derivan de los del base × `cantidad_base` en cada
+   sincronización, así el pack descuenta stock y genera faltantes como
+   cualquier otro producto.
+3. **Tiempos**: `tiempo_unitario = t_produccion / factor_corrección − setup`,
+   acotado a ≥ 0. La división por el factor es lo que hace que cotizar un pack
+   reproduzca el tiempo de la cotización original, porque el cotizador lo
+   vuelve a aplicar al estimar.
+4. **Familias `[N-M]`**: la receta guarda el producto ya resuelto por tier (el
+   `producto_id` que quedó en sesión después de la auto-resolución). El rango
+   sí se saca del **nombre** sugerido, que es cosmético.
+5. **Avisos**: base borrado (el precio queda congelado en el último válido, no
+   en cero), base desactivado y medida del pliego cambiada contra el snapshot
+   que guarda la receta. Que cambie el precio del material no es un aviso: eso
+   se actualiza solo, que era el pedido.
+
+Decisiones que se agregaron al implementar:
+
+- **Quién puede qué**: crear un estándar lo puede hacer cualquiera que cotice
+  (mismo criterio que el save-back de tiempos de la Fase 2); borrarlo o
+  desactivarlo, sólo gestión. Un estándar ya cotizado no se puede borrar (lo
+  protege el FK de `ProductoCotizado`): se desactiva y se avisa.
+- **El precio nunca viene del navegador**: `guardar_estandar` saca el producto,
+  la cantidad de material y el tiempo de `cotizacion_previa` (la sesión). Del
+  navegador sólo llegan el nombre y la receta, que no tocan el precio.
+- **Fuera del Excel de productos**: una fila de Excel no trae ni el base ni la
+  receta, así que importarla dejaría un estándar roto. Se excluyen de la
+  exportación y se saltean en la importación, con el motivo en la lista de
+  errores.
 
 ---
 

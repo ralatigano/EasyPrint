@@ -591,3 +591,19 @@ Versión v3.14.0
         *Los grupos que no tienen ninguna línea que coincida desaparecen de la lista mientras dure la búsqueda.
         *IMPORTANTE: es solo un filtro para ver. El costo fijo mensual, la tasa por hora y los subtotales de cada grupo siguen siendo los de TODAS las líneas, estén filtradas o no (el cartel al lado del buscador lo recuerda).
         *Se vacía con la tecla Escape o con la cruz del campo. Editar el concepto de una línea no la hace desaparecer a mitad de escribir.
+
+****************** 13/11/2026 ******************
+Versión v3.15.0
+
+    -Productos estándar: cotizaciones guardadas
+        *Los trabajos que se repiten (100 tarjetas, 50 volantes) ya no hay que cargarlos de cero cada vez. Se cotiza una vez y se guarda como "producto estándar": queda el papel, las medidas, la cantidad y el texto del producto.
+        *Para guardarlo: cotizá como siempre y, en el cuadro del precio, tocá "Guardar como estándar". El nombre viene propuesto ("Tarjetas personales · 9×5 cm · Papel ilustración · ×100") y se puede cambiar.
+        *La lista está en Inventario → Productos estándar. Cada uno tiene dos botones:
+            -"Cotizar": abre el cotizador con el estándar puesto; solo hay que decir cuántos PACKS (1 pack = las 100 tarjetas, no 100 packs).
+            -"Usar como base": abre el cotizador con la receta cargada para cambiar lo que haga falta (otro gramaje, doble faz, otra cantidad). Si eso también se repite, se guarda como un estándar nuevo.
+        *El precio del pack es SOLO el material con su remarcado. La mano de obra y el empaquetado se suman al cotizar, igual que con cualquier producto: por eso cotizar 1 pack da exactamente el mismo precio que la cotización original, ni un peso más.
+        *Si sube el precio del papel, el precio del pack se actualiza solo.
+        *El pack descuenta stock como corresponde (si consume 5 pliegos, 3 packs descuentan 15) y entra en el circuito de faltantes.
+        *El tiempo de producción se hereda: cotizar 3 packs no triplica el tiempo de preparación, solo el de producción.
+        *Avisos en la lista: si el material quedó desactivado, si lo borraron, o si le cambiaron la medida del pliego (ahí conviene revisar cuánto consume el pack).
+        *Los estándares no entran al Excel de productos: se crean desde una cotización, no desde una planilla.

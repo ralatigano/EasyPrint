@@ -237,6 +237,11 @@ def calcular_cotizacion_final(request):
             "info_adic": info_adic,
             "cantidad": cantidad,
             "resultado_grafico": float(resultado_grafico),
+            # La magnitud que multiplicó al precio del material (hojas/m²/
+            # metros/unidades). La usa "Guardar como estándar" para saber
+            # cuánto consume un pack sin tener que deducirlo del navegador.
+            "cantidad_producto": float(cantidad_producto),
+            "tipo_cotizacion": tipo_cotizacion,
             "tiempo_produccion": float(tiempo),
             "empaquetado": empaquetado,
             "descuento": float(descuento),
@@ -264,6 +269,11 @@ def calcular_cotizacion_final(request):
             "descuento": f"{descuento}%",
             "empaquetado": f"SI" if empaquetado else "NO",
             "tiempo_produccion": float(tiempo),
+            # Para "Guardar como estándar" (lote E): cuánto material consume un
+            # pack y cuánto cuesta ese material con markup, que es lo único que
+            # el estándar guarda como precio (ver productos/estandares.py).
+            "cantidad_producto": float(cantidad_producto),
+            "subtotal_material": round(subtotal, 2),
             # Comparación de métodos (informativo; el que se cobra es precio_total)
             "precio_actual_bruto": round(total_bruto, 2),
             "precio_sugerido": round(precio_sugerido, 2),
