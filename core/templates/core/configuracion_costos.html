@@ -178,6 +178,21 @@
     <!-- Listado agrupado por grupo: una sola tabla, header una vez, y cada
          grupo como fila separadora con su subtotal. -->
     {% if grupos_costos %}
+    <!-- Buscador: filtro en cliente sobre concepto y grupo. La tabla ya viene
+         entera en el HTML, así que no hace falta tocar la vista. -->
+    <div class="row g-2 align-items-center mb-2">
+        <div class="col-12 col-md-5">
+            <div class="input-group input-group-sm">
+                <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+                <input type="search" id="buscador-costos" class="form-control"
+                       placeholder="Buscar por concepto o grupo" autocomplete="off"
+                       aria-label="Buscar en los costos fijos">
+            </div>
+        </div>
+        <div class="col-12 col-md-7 text-md-end">
+            <span class="form-text" id="buscador-costos-info"></span>
+        </div>
+    </div>
     <div class="table-responsive">
         <table class="table table-sm align-middle mb-0">
             <thead>
@@ -194,7 +209,7 @@
             </thead>
             <tbody>
                 {% for g in grupos_costos %}
-                <tr class="table-active">
+                <tr class="table-active fila-grupo" data-grupo-idx="{{ forloop.counter }}">
                     <td colspan="8" class="py-1">
                         <div class="d-flex justify-content-between align-items-center">
                             <span class="fw-semibold">{{ g.nombre }}</span>
@@ -236,6 +251,9 @@
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+    <div id="buscador-costos-vacio" class="border rounded bg-body-tertiary p-3 mt-2 text-center text-secondary d-none">
+        Ninguna línea coincide con la búsqueda.
     </div>
     {% else %}
     <div class="border rounded bg-body-tertiary p-3 text-center text-secondary">
@@ -325,6 +343,73 @@
         document.getElementById('panel-horas-disp').textContent = formatearNumeroLocal(horasDisp);
         document.getElementById('panel-horas-prod').textContent = formatearNumeroLocal(horasProd);
         document.getElementById('panel-tasa').textContent = formatearNumeroLocal(tasa);
+    }
+
+    // ── Buscador (filtro en cliente) ───────────────────────────────────────
+    // Es sólo un filtro VISUAL: los subtotales por grupo y el panel de la tasa
+    // se siguen calculando sobre TODAS las líneas (recalcular() recorre el DOM
+    // completo, no lo visible). Si el filtro entrara al cálculo, buscar
+    // "alquiler" cambiaría la tasa por hora, que no es lo que se busca; por eso
+    // el cartel aclara que los totales son de todas las líneas.
+    function normalizar(txt) {
+        return String(txt || '')
+            .normalize('NFD').replace(/[̀-ͯ]/g, '')  // "Ocupación" ~ "ocupacion"
+            .toLowerCase().trim();
+    }
+
+    function filtrarCostos() {
+        var input = document.getElementById('buscador-costos');
+        if (!input) return;
+        var q = normalizar(input.value);
+        var filas = document.querySelectorAll('.fila-costo');
+        var visibles = 0;
+        var gruposConCoincidencia = {};
+
+        filas.forEach(function (fila) {
+            // El concepto y el grupo son inputs editables: se lee .value, no
+            // el texto de la celda.
+            var concepto = fila.querySelector('[name="concepto"]');
+            var grupo = fila.querySelector('[name="grupo"]');
+            var texto = normalizar((concepto ? concepto.value : '') + ' ' +
+                                   (grupo ? grupo.value : ''));
+            var coincide = !q || texto.indexOf(q) > -1;
+            fila.classList.toggle('d-none', !coincide);
+            if (coincide) {
+                visibles++;
+                gruposConCoincidencia[fila.dataset.grupoIdx] = true;
+            }
+        });
+
+        // La fila separadora del grupo (la que lleva su subtotal) se esconde si
+        // no quedó ninguna línea visible de ese grupo.
+        document.querySelectorAll('.fila-grupo').forEach(function (fila) {
+            var ocultar = !!q && !gruposConCoincidencia[fila.dataset.grupoIdx];
+            fila.classList.toggle('d-none', ocultar);
+        });
+
+        var info = document.getElementById('buscador-costos-info');
+        if (info) {
+            info.textContent = q
+                ? 'Mostrando ' + visibles + ' de ' + filas.length +
+                  ' líneas (los totales siguen siendo de todas).'
+                : '';
+        }
+        var vacio = document.getElementById('buscador-costos-vacio');
+        if (vacio) vacio.classList.toggle('d-none', visibles > 0);
+    }
+
+    var inputBuscador = document.getElementById('buscador-costos');
+    if (inputBuscador) {
+        // Sólo el buscador dispara el filtro. Editar el concepto de una fila NO
+        // vuelve a filtrar a propósito: si no, la fila que se está escribiendo
+        // desaparecería a mitad de camino.
+        inputBuscador.addEventListener('input', filtrarCostos);
+        inputBuscador.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                inputBuscador.value = '';
+                filtrarCostos();
+            }
+        });
     }
 
     // Preview en vivo del alta.

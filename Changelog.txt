@@ -581,3 +581,13 @@ Versión v3.13.0
 
     -Ojo con el widget de monotributo
         *El acumulado de facturación se suma por fecha del comprobante. Si se factura con fecha del mes anterior, ese monto cuenta en ese mes y no en el actual: puede mover los totales de la ventana de recategorización.
+
+****************** 13/11/2026 ******************
+Versión v3.14.0
+
+    -Estructura de costos: buscador
+        *Arriba de la lista de costos fijos hay un campo para buscar. Escribís "alquiler" o "sueldos" y la tabla se queda solo con esas líneas.
+        *Busca por concepto y por grupo, y no distingue mayúsculas ni tildes: "ocupacion" encuentra "Ocupación".
+        *Los grupos que no tienen ninguna línea que coincida desaparecen de la lista mientras dure la búsqueda.
+        *IMPORTANTE: es solo un filtro para ver. El costo fijo mensual, la tasa por hora y los subtotales de cada grupo siguen siendo los de TODAS las líneas, estén filtradas o no (el cartel al lado del buscador lo recuerda).
+        *Se vacía con la tecla Escape o con la cruz del campo. Editar el concepto de una línea no la hace desaparecer a mitad de escribir.
