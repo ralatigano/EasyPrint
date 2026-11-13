@@ -569,3 +569,54 @@ class AyudaTooltipsTests(TestCase):
             culpables, [],
             'Comentarios {# #} abiertos en una línea y cerrados en otra: '
             'Django los imprime como texto. Usar {% comment %}. ' + str(culpables))
+
+
+@override_settings(STORAGES={
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+})
+class BuscadorCostosTests(TestCase):
+    """Buscador de la estructura de costos (filtro en cliente).
+
+    El filtrado es JS, así que lo que se puede fijar desde acá es el contrato
+    que ese JS necesita: que el input exista cuando hay líneas, que cada fila
+    traiga el grupo al que pertenece y que la fila separadora del grupo sea
+    identificable para poder esconderla.
+    """
+
+    def setUp(self):
+        from django.contrib.auth.models import Group
+        grupo, _ = Group.objects.get_or_create(name='Gerencia')
+        self.user = User.objects.create_user('gerente_buscador', password='x')
+        self.user.groups.add(grupo)
+        self.client.force_login(self.user)
+        self.url = '/configuracion/costos'
+
+    def test_sin_costos_no_dibuja_el_buscador(self):
+        resp = self.client.get(self.url)
+        self.assertNotContains(resp, 'id="buscador-costos"')
+
+    def test_con_costos_dibuja_el_buscador(self):
+        CostoFijo.objects.create(concepto='Alquiler', grupo='Ocupación',
+                                 monto=Decimal('100000'))
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'id="buscador-costos"')
+        self.assertContains(resp, 'id="buscador-costos-vacio"')
+
+    def test_las_filas_llevan_el_grupo_para_poder_esconderlo(self):
+        # La fila del grupo y las de sus líneas comparten data-grupo-idx: es lo
+        # que usa el JS para esconder el separador cuando no quedó ninguna.
+        CostoFijo.objects.create(concepto='Alquiler', grupo='Ocupación',
+                                 monto=Decimal('100000'))
+        CostoFijo.objects.create(concepto='Monotributo', grupo='Impuestos',
+                                 monto=Decimal('30000'))
+        resp = self.client.get(self.url)
+        # Dos grupos ⇒ dos filas separadoras, cada una con su índice.
+        self.assertContains(
+            resp, 'class="table-active fila-grupo" data-grupo-idx="1"')
+        self.assertContains(
+            resp, 'class="table-active fila-grupo" data-grupo-idx="2"')
+        # Y cada línea apunta al índice de su grupo.
+        self.assertContains(resp, 'class="fila-costo" data-grupo-idx="1"')
+        self.assertContains(resp, 'class="fila-costo" data-grupo-idx="2"')

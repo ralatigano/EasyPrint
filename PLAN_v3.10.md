@@ -1,12 +1,14 @@
 # Plan v3.10 — Manual de uso y mejoras de lectura
 
 Estado: **lotes A (v3.10.0), B (v3.11.0) y C (v3.12.0) terminados y
-desplegados**; quedan D y E. Punto de partida: `main` en `e09f8c6` (v3.9.0,
-desplegada en la VM).
+desplegados; D terminado (v3.14.0)**; queda E. Punto de partida: `main` en
+`e09f8c6` (v3.9.0, desplegada en la VM).
 
 Los lotes salen de a uno, a medida que se terminan, en lugar de esperar a un
 release grande: **A = v3.10.0** (manual), **B = v3.11.0** (dashboard),
-**C = v3.12.0** (pedidos). Lo que queda (D, E) va a releases posteriores.
+**C = v3.12.0** (pedidos) y **D = v3.14.0** (buscador de costos; v3.13.0 fue
+la fecha del comprobante, fuera de este plan). Lo que queda (E) va a un release
+posterior.
 
 Este plan agrupa un conjunto de trabajos heterogéneos que salieron de una misma
 observación: el cotizador acumuló features y la forma de usarlo dejó de ser
@@ -35,10 +37,10 @@ Lotes y ramas:
 | **A** | `feature/manual` | Manual de uso como wiki en la app (`/ayuda/`) + export PDF | **hecho**, v3.10.0 |
 | **B** | `feature/dashboard-claro` | Corte en dos bloques, panel de horas reescrito, conversión arreglada, card "Dinero por entrar", filtro de fechas | **hecho**, v3.11.0 |
 | **C** | `feature/pedidos-filtros` | Indicador de facturado + filtro de fechas en pedidos | **hecho**, v3.12.0 |
-| **D** | `feature/buscador-costos` | Buscador en estructura de costos | mínimo (puede ir con B) |
+| **D** | `feature/buscador-costos` | Buscador en estructura de costos | **hecho**, v3.14.0 |
 | **E** | `feature/producto-estandar` | Guardar un ProductoCotizado como producto estándar reutilizable | grande |
 
-**Orden**: A, B y C hechos. Quedan D (mínimo) y E (grande). El capítulo del dashboard se escribió **antes** de B, así que
+**Orden**: A, B, C y D hechos. Queda E (grande). El capítulo del dashboard se escribió **antes** de B, así que
 describe el tablero actual: cuando B cambie la pantalla hay que repasar el paso
 5 del capítulo y sacar el recuadro sobre absorción vs. equilibrio (ver §2.4).
 
@@ -223,10 +225,29 @@ función única para que las dos vistas y el Excel no se desincronicen.
 
 ## 4. Lote D — Buscador en estructura de costos
 
+> **Estado: hecho, v3.14.0.** Sin tocar la vista ni el modelo.
+
 Campo de búsqueda sobre la tabla de líneas de costo fijo en
 `core/templates/core/configuracion_costos.html`. La tabla es chica y se arma en
 el template: alcanza con filtrado en cliente (como las DataTables del resto del
 proyecto), sin tocar la vista.
+
+Cómo quedó, y por qué:
+
+- **Es un filtro visual y nada más.** `recalcular()` recorre todas las
+  `.fila-costo` del DOM, visibles o no, así que el costo fijo, la tasa por hora
+  y los subtotales por grupo no se mueven al buscar. Lo contrario sería peor:
+  buscar "alquiler" bajaría la tasa por hora en pantalla. El cartel al lado del
+  buscador ("los totales siguen siendo de todas") existe para que nadie lea mal
+  un subtotal de grupo con la lista filtrada.
+- Busca sobre el **`.value` de los inputs** de concepto y grupo (son campos
+  editables, no texto de celda), normalizando tildes y mayúsculas.
+- La fila separadora del grupo se esconde si no le quedó ninguna línea: para
+  eso la fila del grupo y las suyas comparten `data-grupo-idx`.
+- **Sólo el buscador dispara el filtro.** El listener de `input` que ya existía
+  (el que recalcula) corre para toda la tabla, pero refiltrar al editar un
+  concepto haría desaparecer la fila que se está escribiendo.
+- Se limpia con Escape o con la cruz del `type="search"`.
 
 ---
 
