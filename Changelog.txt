@@ -607,3 +607,16 @@ Versión v3.15.0
         *El tiempo de producción se hereda: cotizar 3 packs no triplica el tiempo de preparación, solo el de producción.
         *Avisos en la lista: si el material quedó desactivado, si lo borraron, o si le cambiaron la medida del pliego (ahí conviene revisar cuánto consume el pack).
         *Los estándares no entran al Excel de productos: se crean desde una cotización, no desde una planilla.
+
+****************** 16/12/2026 ******************
+Versión v3.16.0
+
+    -Pedidos: filtro por material
+        *En la tabla de pedidos hay un filtro nuevo, "Material", en el lugar donde estaba "Producto". Sirve para ver todos los pedidos que llevan un papel, un vinilo, una taza, etc.
+        *Las opciones son las mismas que se eligen en el cotizador debajo de la Categoría (el desplegable que ahí dice "Insumo"), agrupadas por categoría y con un buscador: se escribe "matelina" o "vinil" y quedan solo esas.
+        *Se llama "Material" y no "Insumo" a propósito: en el manual, "insumo" es lo que se compra y se guarda en stock, y este filtro no mira el stock sino lo que se cotizó.
+        *Las categorías se pliegan: al abrir el filtro se ven cerradas, con cuántos materiales tiene cada una, y se despliegan con un clic. Si una categoría cerrada tiene materiales elegidos, lo avisa ("2 elegidos"). Mientras se busca, se abren todas solas.
+        *Solo aparecen los materiales que están en algún pedido, no todo el catálogo. Los escalones de cantidad de un mismo papel ([1-5], [6-30]...) son una sola opción.
+        *Se pueden elegir varios: se muestran los pedidos que tengan cualquiera de ellos. Se combina con los otros filtros y se recuerda al volver a la tabla, como los demás.
+        *Los pedidos cargados sin presupuesto no tienen materiales, así que no aparecen mientras este filtro esté activo.
+        *El filtro "Producto" (texto libre) queda oculto por ahora. Si se lo extraña, se puede volver a mostrar sin perder nada.

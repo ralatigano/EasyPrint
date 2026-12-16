@@ -27,6 +27,7 @@ from core.decorators import solo_gerencia
 from caja import services as caja
 from caja.models import Movimiento
 from .estados import PedidoBloqueado, cambiar_estado_pedido
+from .filtro_insumos import marcar_pedidos
 
 # Create your views here.
 app_name = 'pedidos'
@@ -146,9 +147,19 @@ def pedidos(request):
     return render(request, 'pedidos/pedidos.html', _pedidos_context(request))
 
 
+# El filtro "Producto" (texto libre de `Pedido.producto`) quedó oculto desde
+# v3.16.0: lo reemplaza el filtro "Material". No se borró: si los usuarios lo
+# extrañan, se vuelve a mostrar poniendo esto en True (el JS ya se adapta a que
+# esté o no en la página).
+MOSTRAR_FILTRO_PRODUCTO = False
+
+
 @login_required
 def pedidos_v2(request):
-    return render(request, 'pedidos/pedidos_v2.html', _pedidos_context(request))
+    contexto = _pedidos_context(request)
+    contexto['Peds'], contexto['Insumos'] = marcar_pedidos(contexto['Peds'])
+    contexto['mostrar_filtro_producto'] = MOSTRAR_FILTRO_PRODUCTO
+    return render(request, 'pedidos/pedidos_v2.html', contexto)
 
 # Vista que setea algunos valores necesarios para poder ingresar a completar pedido desde la vista de presupuestos.
 
