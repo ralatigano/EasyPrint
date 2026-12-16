@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -222,3 +223,105 @@ class TablaPedidosTests(TestCase):
         resp = self.client.get("/pedidos/v2")
         self.assertContains(resp, 'id="filtroDesde"')
         self.assertContains(resp, 'id="filtroHasta"')
+
+
+@STATIC
+class FiltroInsumoTests(TestCase):
+    """Filtro "Material" de la tabla: el Producto que se elige en el cotizador."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from productos.models import Categoria, Producto, ProductoCotizado
+
+        papeles = Categoria.objects.create(nombre="Papeles")
+        pers = Categoria.objects.create(nombre="Personalizados")
+        # Dos escalones de la misma familia, con distinta capitalización.
+        cls.obra_1 = Producto.objects.create(
+            nombre="Papel obra A4 BYN [1-5]", categoria=papeles)
+        cls.obra_2 = Producto.objects.create(
+            nombre="Papel obra A4 byn [6-30]", categoria=papeles)
+        cls.ilus = Producto.objects.create(
+            nombre="Ilustración 300g [1-5]", categoria=papeles)
+        cls.taza = Producto.objects.create(nombre="Taza", categoria=pers)
+        # En el catálogo pero en ningún pedido: no tiene que ser opción.
+        Producto.objects.create(nombre="Gorra", categoria=pers)
+
+        def cotizar(numero, *productos):
+            pre = Presupuesto.objects.create(numero=numero)
+            for prod in productos:
+                ProductoCotizado.objects.create(insumo=prod, presupuesto=pre)
+
+        cotizar(1, cls.obra_1, cls.taza)
+        cotizar(2, cls.obra_2)
+        cotizar(3, cls.ilus)
+        # Presupuesto sin pedido: sus productos tampoco son opción.
+        Producto.objects.create(nombre="Lona", categoria=papeles)
+        cotizar(9, Producto.objects.get(nombre="Lona"))
+
+        for n in (1, 2, 3):
+            Pedido.objects.create(numero=n, presupuesto=n, precio=1,
+                                  descripcion="x")
+        Pedido.objects.create(numero=4, presupuesto=None, precio=1,
+                              descripcion="cargado a mano")
+
+    def setUp(self):
+        User.objects.create_user("v", password="pw12345")
+        self.client.login(username="v", password="pw12345")
+
+    def clave(self, producto, familia):
+        return f"{producto.categoria_id}|{familia}"
+
+    def test_familia_saca_el_escalon(self):
+        from pedidos.filtro_insumos import familia
+        self.assertEqual(familia("Papel obra A4 [301-INF]"), "Papel obra A4")
+        self.assertEqual(familia("Taza"), "Taza")
+        # Doble espacio en el catálogo: sigue siendo la misma familia.
+        self.assertEqual(familia("Matelina de  300g [6-30]"), "Matelina de 300g")
+
+    def test_opciones_solo_lo_usado_agrupado_por_categoria(self):
+        from pedidos.filtro_insumos import insumos_de_pedidos
+        with self.assertNumQueries(1):
+            opciones, _ = insumos_de_pedidos({1, 2, 3})
+        self.assertEqual(opciones, [
+            ("Papeles", [
+                (self.clave(self.ilus, "ilustración 300g"), "Ilustración 300g"),
+                # Los dos escalones son UNA opción, con el nombre del más viejo.
+                (self.clave(self.obra_1, "papel obra a4 byn"), "Papel obra A4 BYN"),
+            ]),
+            ("Personalizados", [(self.clave(self.taza, "taza"), "Taza")]),
+        ])
+
+    def test_cada_presupuesto_lleva_sus_familias(self):
+        from pedidos.filtro_insumos import insumos_de_pedidos
+        _, por_presupuesto = insumos_de_pedidos({1, 2, 3})
+        obra = self.clave(self.obra_1, "papel obra a4 byn")
+        self.assertEqual(por_presupuesto[1],
+                         sorted([obra, self.clave(self.taza, "taza")]))
+        # Otro escalón de la misma familia da la misma clave.
+        self.assertEqual(por_presupuesto[2], [obra])
+
+    def test_la_tabla_marca_cada_fila(self):
+        resp = self.client.get("/pedidos/v2")
+        filas = {p.numero: json.loads(p.insumos_json)
+                 for p in resp.context["Peds"]}
+        self.assertEqual(filas[2], [self.clave(self.obra_1, "papel obra a4 byn")])
+        # Sin presupuesto no hay productos: nunca coincide con el filtro.
+        self.assertEqual(filas[4], [])
+        self.assertContains(resp, 'data-insumos="[]"')
+
+    def test_el_select_reemplaza_al_de_producto(self):
+        resp = self.client.get("/pedidos/v2")
+        self.assertContains(resp, 'id="filtroInsumo"')
+        # Se rotula "Material" y no "Insumo": en el manual, insumo es lo que
+        # se compra (el stock), no lo que se elige en el cotizador.
+        self.assertContains(resp, 'for="filtroInsumo">Material</label>')
+        self.assertContains(resp, '<optgroup label="Personalizados">')
+        self.assertNotContains(resp, "Gorra")
+        self.assertNotContains(resp, 'id="filtroProducto"')
+
+    def test_el_filtro_producto_se_puede_reponer(self):
+        from unittest import mock
+        with mock.patch.object(views, "MOSTRAR_FILTRO_PRODUCTO", True):
+            resp = self.client.get("/pedidos/v2")
+        self.assertContains(resp, 'id="filtroProducto"')
+        self.assertContains(resp, 'id="filtroInsumo"')

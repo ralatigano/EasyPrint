@@ -4,7 +4,64 @@
 <!--------------------------------------------------------------------------- Block head --------------------------------------------------------------------------->
 {% block head %}
 <link rel="stylesheet" href="{% static 'pedidos/css/Pedidos.css' %}">
+<!-- Select2 para el filtro Material (búsqueda + grupos por categoría) -->
+<link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
 <style>
+/* ── Filtro Material (Select2) ────────────────────────────────────────────────── */
+/* Mismo borde y altura mínima que los .form-select de Bootstrap. Con varias
+   opciones elegidas crece hacia abajo, como los otros multiselect. */
+.filtro-insumo .select2-container { width: 100% !important; }
+.filtro-insumo .select2-container--default .select2-selection--multiple {
+    min-height: 38px;
+    border: 1px solid #dee2e6;
+    border-radius: .375rem;
+}
+.filtro-insumo .select2-container--default.select2-container--focus .select2-selection--multiple {
+    border-color: #86b7fe;
+    box-shadow: 0 0 0 .25rem rgba(13, 110, 253, .25);
+}
+.filtro-insumo .select2-selection__choice { font-size: .8rem; }
+.filtro-insumo .select2-search__field { margin-top: 6px !important; }
+/* El desplegable es más ancho que el filtro: los nombres de papel son largos. */
+.select2-dropdown.dropdown-insumo { min-width: 360px; }
+.select2-dropdown.dropdown-insumo .select2-results__group {
+    background: #f1f3f5;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    cursor: pointer;
+    user-select: none;
+    border-bottom: 1px solid #e3e6e9;
+}
+.select2-dropdown.dropdown-insumo .select2-results__group:hover { background: #e7eaed; }
+/* Categorías plegables (ver aplicarPlegadoInsumo en Pedidos_v2.js) */
+.select2-dropdown.dropdown-insumo .select2-results__group::before {
+    content: "\f078";                      /* fa-chevron-down */
+    font-family: "Font Awesome 6 Free";
+    font-weight: 900;
+    font-size: .7rem;
+    width: .8rem;
+    color: #6c757d;
+    transition: transform .15s ease;
+}
+.dropdown-insumo .grupo-plegado > .select2-results__group::before { transform: rotate(-90deg); }
+.dropdown-insumo .grupo-plegado > .select2-results__options--nested { display: none; }
+/* Mientras se busca están todas abiertas: no hay nada que plegar. */
+.dropdown-insumo .grupo-buscando > .select2-results__group { cursor: default; }
+.dropdown-insumo .grupo-buscando > .select2-results__group::before { visibility: hidden; }
+.dropdown-insumo .grupo-cuenta {
+    font-weight: 400;
+    font-size: .75rem;
+    color: #6c757d;
+}
+.dropdown-insumo .grupo-elegidos {
+    margin-left: auto;
+    font-weight: 500;
+    font-size: .72rem;
+    color: #0d6efd;
+}
+
 /* ── Filtros ─────────────────────────────────────────────────────────────────── */
 .filter-bar-v2 {
     display: flex;
@@ -159,6 +216,34 @@
             </select>
         </div>
 
+        {% comment %}
+        Filtro "Material": lo que el cotizador elige debajo de la Categoría (un
+        Producto; la pantalla del cotizador lo rotula "Insumo", pero el manual
+        lo llama material y reserva "insumo" para lo que se compra). Agrupado
+        por categoría y sin los escalones [N-M]. Sólo lista lo que aparece en
+        algún pedido (pedidos/filtro_insumos.py). Los ids internos siguen
+        diciendo "insumo", como el campo ProductoCotizado.insumo.
+        {% endcomment %}
+        <div class="filtro-insumo">
+            <label class="form-label" for="filtroInsumo">Material</label>
+            <select id="filtroInsumo" class="form-select" multiple
+                    data-placeholder="Todos">
+                {% for categoria, items in Insumos %}
+                    <optgroup label="{{ categoria }}">
+                        {% for clave, etiqueta in items %}
+                            <option value="{{ clave }}">{{ etiqueta }}</option>
+                        {% endfor %}
+                    </optgroup>
+                {% endfor %}
+            </select>
+        </div>
+
+        {% comment %}
+        Filtro "Producto" (texto libre del pedido): oculto desde v3.16.0, lo
+        reemplaza "Material". Se vuelve a mostrar con MOSTRAR_FILTRO_PRODUCTO en
+        pedidos/views.py.
+        {% endcomment %}
+        {% if mostrar_filtro_producto %}
         <div>
             <label class="form-label d-flex align-items-center gap-1">
                 Producto
@@ -173,6 +258,7 @@
                 {% endfor %}
             </select>
         </div>
+        {% endif %}
 
         <div>
             <label class="form-label d-flex align-items-center gap-1">
@@ -270,6 +356,7 @@
                     comparar: la celda visible va en formato argentino.
                     {% endcomment %}
                     data-entrega="{{ p.fecha_entrega|date:'Y-m-d' }}"
+                    data-insumos="{{ p.insumos_json }}"
                     data-es-cancelado="{% if p.bloqueado_cancelado %}true{% else %}false{% endif %}">
 
                     <!-- Checkbox -->
@@ -395,6 +482,8 @@
 {% block footer %}{% endblock %}
 <!--------------------------------------------------------------------------- Block scripts --------------------------------------------------------------------------->
 {% block scripts %}
+<!-- Select2 antes de Pedidos_v2.js, que lo inicializa en el filtro Material -->
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="{% static 'pedidos/js/Pedidos_v2.js' %}"></script>
 <script src="{% static 'facturacion/js/Facturacion.js' %}"></script>
 {% endblock %}

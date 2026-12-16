@@ -442,15 +442,94 @@ cambiarClienteModal.addEventListener('show.bs.modal', function (event) {
 // ── Filtros ───────────────────────────────────────────────────────────────────
 const FILTROS_KEY = 'pedidos_filtros';
 const FILTROS_VACIOS = {
-    clientes: [], productos: [], estados: [], soloConSaldo: false,
+    clientes: [], productos: [], insumos: [], estados: [], soloConSaldo: false,
     desde: '', hasta: '',
 };
 let filtroActivo = { ...FILTROS_VACIOS };
 
+// Multiselects nativos que están en la página. "Producto" puede faltar: está
+// oculto desde v3.16.0 (MOSTRAR_FILTRO_PRODUCTO en pedidos/views.py), y todo
+// el código de filtros tiene que andar con él o sin él.
+const SELECTS_NATIVOS = ['filtroCliente', 'filtroProducto', 'filtroEstado']
+    .filter(id => document.getElementById(id));
+
+// Filtro Material (ids internos "insumo", como ProductoCotizado.insumo):
+// Select2 con las categorías como grupos. Select2 avisa los
+// cambios con un evento de jQuery, no con uno nativo: por eso se escucha con
+// $.on y no con addEventListener.
+const $filtroInsumo = $('#filtroInsumo');
+$filtroInsumo.select2({
+    placeholder: 'Todos',
+    width: '100%',
+    closeOnSelect: false,
+    dropdownCssClass: 'dropdown-insumo',
+    language: { noResults: () => 'Sin resultados' },
+});
+
+// Categorías plegables en el desplegable de Material. Select2 no lo trae: cada
+// vez que redibuja la lista (al abrir y con cada letra del buscador) se vuelve
+// a aplicar el estado. Arrancan todas cerradas, así se ve primero la lista
+// corta de categorías; mientras se busca se abren todas, para no esconder
+// resultados.
+const gruposInsumoAbiertos = new Set();
+let buscandoInsumo = false;
+
+function aplicarPlegadoInsumo() {
+    $('.dropdown-insumo .select2-results__option--group').each(function () {
+        const $grupo = $(this);
+        const nombre = $grupo.attr('aria-label');
+        const $titulo = $grupo.children('.select2-results__group');
+        const $opciones = $grupo.find('.select2-results__option--selectable');
+        if (!$titulo.find('.grupo-cuenta').length) {
+            $titulo.append(`<span class="grupo-cuenta">${$opciones.length}</span>`);
+        }
+        // Con el grupo cerrado, cuántos de sus insumos están elegidos: si no,
+        // una selección quedaría escondida adentro. (En Select2 4.1 el
+        // aria-selected marca la opción resaltada, no la elegida: va la clase.)
+        const elegidos = $opciones.filter('.select2-results__option--selected').length;
+        $titulo.find('.grupo-elegidos').remove();
+        if (elegidos) {
+            $titulo.append(`<span class="grupo-elegidos">${elegidos} elegido${elegidos > 1 ? 's' : ''}</span>`);
+        }
+        $grupo.toggleClass('grupo-plegado', !buscandoInsumo && !gruposInsumoAbiertos.has(nombre));
+        $grupo.toggleClass('grupo-buscando', buscandoInsumo);
+    });
+}
+
+const select2Insumo = $filtroInsumo.data('select2');
+select2Insumo.on('results:all', params => {
+    buscandoInsumo = !!(params.query?.term || '').trim();
+    setTimeout(aplicarPlegadoInsumo, 0);
+});
+// Con las flechas del teclado Select2 recorre también los insumos de un grupo
+// cerrado: si el resaltado cae en uno, se abre ese grupo.
+select2Insumo.on('results:focus', params => {
+    const $grupo = $(params.element).closest('.select2-results__option--group');
+    if ($grupo.hasClass('grupo-plegado')) {
+        gruposInsumoAbiertos.add($grupo.attr('aria-label'));
+        aplicarPlegadoInsumo();
+    }
+});
+// Al elegir o quitar un insumo se actualiza el "N elegidos" del grupo.
+$filtroInsumo.on('select2:select select2:unselect', () => setTimeout(aplicarPlegadoInsumo, 0));
+
+// Se escucha en el desplegable mismo y no en `document`: Select2 corta la
+// propagación del mousedown adentro del desplegable. preventDefault deja el
+// foco en el buscador y evita que Select2 lo cierre.
+select2Insumo.$dropdown.on('mousedown', '.select2-results__group', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (buscandoInsumo) return;
+    const nombre = $(this).parent().attr('aria-label');
+    if (gruposInsumoAbiertos.has(nombre)) gruposInsumoAbiertos.delete(nombre);
+    else gruposInsumoAbiertos.add(nombre);
+    aplicarPlegadoInsumo();
+});
+
 $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
     if (settings.nTable.id !== 'Pedidos') return true;
 
-    const { clientes, productos, estados, soloConSaldo, desde, hasta } = filtroActivo;
+    const { clientes, productos, insumos, estados, soloConSaldo, desde, hasta } = filtroActivo;
     const nodoFila = settings.aoData[dataIndex].nTr;
     if (!nodoFila) return true;
 
@@ -464,6 +543,9 @@ $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
 
     const okCliente  = !clientes.length  || clientes.includes(clienteId);
     const okProducto = !productos.length || productos.some(p => productosTexto.includes(p.toLowerCase()));
+    // Basta con que el pedido tenga UNO de los insumos elegidos (igual que
+    // Producto y Estado). Un pedido sin presupuesto no tiene ninguno.
+    const okInsumo   = !insumos.length   || insumosDeFila(nodoFila).some(i => insumos.includes(i));
     const okEstado   = !estados.length   || estados.map(e => e.toLowerCase()).includes(estadoTexto);
     const okSaldo    = !soloConSaldo     || saldo > 0;
     // Un pedido sin fecha de entrega no puede estar dentro de un rango, así
@@ -471,11 +553,23 @@ $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
     const okDesde    = !desde || (entrega && entrega >= desde);
     const okHasta    = !hasta || (entrega && entrega <= hasta);
 
-    return okCliente && okProducto && okEstado && okSaldo && okDesde && okHasta;
+    return okCliente && okProducto && okInsumo && okEstado && okSaldo && okDesde && okHasta;
 });
 
+// data-insumos trae la lista de claves en JSON. Se parsea una vez por fila y
+// se guarda: el predicado corre en cada redibujo de la tabla.
+function insumosDeFila(tr) {
+    if (!tr._insumos) {
+        try { tr._insumos = JSON.parse(tr.dataset.insumos || '[]'); }
+        catch (e) { tr._insumos = []; }
+    }
+    return tr._insumos;
+}
+
 function getSeleccionados(id) {
-    return Array.from(document.getElementById(id).selectedOptions)
+    const el = document.getElementById(id);
+    if (!el) return [];
+    return Array.from(el.selectedOptions)
                 .map(o => o.value).filter(v => v !== '');
 }
 
@@ -492,6 +586,7 @@ function aplicarFiltros() {
     filtroActivo = {
         clientes:  getSeleccionados('filtroCliente'),
         productos: getSeleccionados('filtroProducto'),
+        insumos:   $filtroInsumo.val() || [],
         estados:   getSeleccionados('filtroEstado'),
         soloConSaldo: document.getElementById('filtroSaldo').checked,
         desde, hasta,
@@ -513,19 +608,30 @@ function manejarTodos(selectEl) {
 function restaurarFiltros() {
     const guardados = sessionStorage.getItem(FILTROS_KEY);
     if (!guardados) return;
-    const { clientes, productos, estados, soloConSaldo, desde, hasta } = JSON.parse(guardados);
+    const { clientes, productos, insumos, estados, soloConSaldo, desde, hasta } = JSON.parse(guardados);
     const mapa = { filtroCliente: clientes, filtroProducto: productos, filtroEstado: estados };
     Object.entries(mapa).forEach(([id, vals]) => {
-        if (!vals?.length) return;
+        if (!vals?.length || !SELECTS_NATIVOS.includes(id)) return;
         Array.from(document.getElementById(id).options).forEach(o => {
             o.selected = o.value !== '' && vals.includes(o.value);
         });
     });
+    // Sólo los insumos que siguen siendo opción: si se guardara uno que ya
+    // no está en el select, filtraría sin que se vea y la tabla quedaría vacía.
+    const opcionesInsumo = new Set($filtroInsumo.find('option').map((_, o) => o.value).get());
+    const insumosValidos = (insumos || []).filter(v => opcionesInsumo.has(v));
+    // 'change.select2' actualiza la vista del Select2 sin disparar aplicarFiltros.
+    $filtroInsumo.val(insumosValidos).trigger('change.select2');
     document.getElementById('filtroSaldo').checked = !!soloConSaldo;
     document.getElementById('filtroDesde').value = desde || '';
     document.getElementById('filtroHasta').value = hasta || '';
     filtroActivo = {
-        clientes: clientes || [], productos: productos || [], estados: estados || [],
+        clientes: clientes || [],
+        // Un filtro de Producto guardado no cuenta si el select está oculto:
+        // filtraría sin que el usuario pueda verlo ni sacarlo.
+        productos: SELECTS_NATIVOS.includes('filtroProducto') ? (productos || []) : [],
+        insumos: insumosValidos,
+        estados: estados || [],
         soloConSaldo: !!soloConSaldo, desde: desde || '', hasta: hasta || '',
     };
     // draw(false): NO resetear la paginación, para conservar la página que
@@ -536,19 +642,21 @@ function restaurarFiltros() {
 function limpiarFiltros() {
     sessionStorage.removeItem(FILTROS_KEY);
     filtroActivo = { ...FILTROS_VACIOS };
-    ['filtroCliente', 'filtroProducto', 'filtroEstado'].forEach(id => {
+    SELECTS_NATIVOS.forEach(id => {
         Array.from(document.getElementById(id).options).forEach(o => o.selected = false);
     });
+    $filtroInsumo.val(null).trigger('change.select2');
     document.getElementById('filtroSaldo').checked = false;
     document.getElementById('filtroDesde').value = '';
     document.getElementById('filtroHasta').value = '';
     dataTable.draw();
 }
 
-['filtroCliente', 'filtroProducto', 'filtroEstado'].forEach(id => {
+SELECTS_NATIVOS.forEach(id => {
     const el = document.getElementById(id);
     el.addEventListener('change', () => { manejarTodos(el); aplicarFiltros(); });
 });
+$filtroInsumo.on('change', aplicarFiltros);
 
 document.getElementById('filtroSaldo').addEventListener('change', aplicarFiltros);
 ['filtroDesde', 'filtroHasta'].forEach(id => {
